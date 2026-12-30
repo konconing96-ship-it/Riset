@@ -6,7 +6,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Ржавчина · Острова</title>
-    <meta name="description" content="Ржавчина. Девять миров для игры с друзьями. Сетевая сборка 168.">
+    <meta name="description" content="Ржавчина. Девять миров для игры с друзьями. Сетевая сборка 170.">
     <link rel="icon" href="data:," />
     <style>html,body{background:#0d0f0e;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;-webkit-touch-callout:none}#game{position:fixed;inset:0;touch-action:none}#game canvas{width:100%;height:100%;display:block}#ui{pointer-events:none;position:fixed;inset:0}</style>
     <script>
@@ -18,7 +18,8 @@
   if(!g||!u)return;
   let w=g.clientWidth,h=g.clientHeight;
   if(!w||!h)return;
-  let key=w+'x'+h;
+  let box=u.getBoundingClientRect();
+  let key=[w,h,box.width,box.height,box.left,box.top].join('/');
   if(last===key)return;
   last=key;window.dispatchEvent(new Event('layout85'))
  }
@@ -31,7 +32,7 @@
  window.visualViewport?.addEventListener('resize',settle);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)settle()});
  document.addEventListener('DOMContentLoaded',()=>{
-  if(window.ResizeObserver)new ResizeObserver(schedule).observe(document.getElementById('game'));
+  if(window.ResizeObserver){const ro=new ResizeObserver(schedule);for(const id of ['game','ui'])ro.observe(document.getElementById(id))}
   settle()
  })
 })();
@@ -11084,6 +11085,7 @@ function pose129(h,act,at){
  }
 }
 function clearPose129(h){
+ if(h.hidden170){for(const m of h.hidden170)m.visible=true;h.hidden170=null;h.phase170=null}
  if(h.heldObj)h.heldObj.visible=true
  if(h.tab129)h.tab129.visible=false
  if(h.source129){try{h.source129.stop()}catch{}h.source129=null;h.sound129=null}
@@ -11191,6 +11193,28 @@ function camera129(a,act,at){
  cam.lookAt(eye)
  if(dist<.59)a.self129.root.visible=false
 }
+function actor170(a,act,s){
+ const look=user58?.look||a.look||mm
+ const key=JSON.stringify(j1(look))
+ let h=a.self129
+ if(h&&h.look170!==key){
+  clearPose129(h);h.root.removeFromParent();h.dispose();h=null
+ }
+ if(!h){h=a.self129=new N1(look);h.look170=key}
+ if(h.mode129!==act.start||h.phase170!==act.k){
+  clearPose129(h)
+  h.mode129=act.start;h.phase170=act.k;h.outfitKey='#';h.setOutfit(U1(s,Fp,7))
+  if(!act.k){
+   h.hidden170=[]
+   for(const m of [h.head,h.eyes,...h.hair,...h.beard,...h.clothes]){
+    if(m.visible&&(!h.clothes.includes(m)||m.geometry.boundingBox?.max.y>1.54)){
+     h.hidden170.push(m);m.visible=false
+    }
+   }
+  }
+ }
+ return h
+}
 function draw129(a,dt){
  if(a.bits129){a.bits129.mesh.count=0;a.bits129.mesh.visible=false}
  if(a.self129)a.self129.root.visible=false
@@ -11198,16 +11222,9 @@ function draw129(a,dt){
  const s=a.sim.s,p=s.player,b=s.bio129,t=now129(),mode=a.local79?.mode||0
  const act=allowed129(a,p)&&!document.hidden&&a.client.screen==='none'&&active129(b?.act,t)
  if(act){
-   const h=a.self129??=new N1(a.look||{body:'m'})
+   const h=actor170(a,act,s)
    if(h.root.parent!==a.view.scene)a.view.scene.add(h.root)
    h.root.visible=true;h.root.position.copy(p.pos);h.root.rotation.y=p.yaw
-   if(h.mode129!==act.start){
-     clearPose129(h)
-     h.mode129=act.start;h.outfitKey='#';h.setOutfit(U1(s,Fp,7))
-     if(!act.k)for(const m of [h.head,h.eyes,...h.hair,...h.beard,...h.clothes]){
-       if(!h.clothes.includes(m)||m.geometry.boundingBox?.max.y>1.54)m.visible=false
-     }
-   }
    h.update(dt,q1,0,a.groundAt)
    const shown=actionTime166(act,t)
    pose129(h,act,shown)
@@ -18249,15 +18266,21 @@ function revive86(a,use=false){
  if(!w||!down86(w)||!p.alive||p.wounded||p.sleeping||s.fly74||s.trip66||s.ride55||dp(w.pos,p.pos)>2.8)return null;
  let eye=sim.eye(),look=sim.lookDir(),dir=new M(w.pos.x-eye.x,w.pos.y+.28-eye.y,w.pos.z-eye.z),dist=dir.length();
  if(dist>.1){
-  dir.normalize();if(dir.dot(look)<.86||sim.phys.ray(eye,dir,Math.max(.01,dist-.25),false))return null
+  dir.normalize()
+  if(!a.client.touch&&dir.dot(look)<.86)return null
+  const hit=sim.phys.ray(eye,dir,Math.max(.01,dist-.25),false)
+  if(hit&&!(hit.tag?.type==='animal'&&hit.tag.id===w.id))return null
  }
- if(use){a.rescue86??={w,t:0};return true}
+ if(use){
+  if(a.rescue86?.w!==w)a.rescue86={w,t:0}
+  return true
+ }
  let t=a.rescue86?.t||0;
- return {icon:'hand',text:'РЕАНИМИРОВАТЬ ВОЛКА',sub:'Удерживай [E] · '+Math.ceil(10-t)+' сек.',hold:t/10}
+ return {icon:'hand',text:'РЕАНИМИРОВАТЬ ВОЛКА',sub:(a.client.touch?(a.rescue86?'Оставайся рядом':'Нажми «Действие»'):'Удерживай [E]')+' · '+Math.ceil(10-t)+' сек.',hold:t/10}
 }
 function rescueTick86(a,dt,play){
  let r=a.rescue86;if(!r)return;
- if(!play||a.client.touch&&!a.input.useHeld||document.hidden||a.client.screen!=='none'||pet86(a.sim.s)!==r.w||!revive86(a)){a.rescue86=null;return}
+ if(!play||document.hidden||a.client.screen!=='none'||pet86(a.sim.s)!==r.w||!revive86(a)){a.rescue86=null;return}
  r.t+=Math.min(.1,dt);if(r.t<10-1e-7)return;
  let w=r.w;a.rescue86=null;w.hp=w.maxHp;w.state=w.stay86?'sit76':'idle';w.deadAt=null;w.speed=0;w.lastBite=a.sim.s.time.t;
  a.sim.animals.brain.delete(w.id);a.bus.emit({type:'message',kind:'info',text:'Волк снова на лапах'})
@@ -18267,6 +18290,8 @@ function petMenu86(ctrl){
  let btn=SW('paw86','',box,()=>{panel.hidden=!panel.hidden;cmd.hidden=true});
  btn.innerHTML='<svg viewBox="0 0 40 36" width="27" height="24" fill="currentColor"><ellipse cx="6" cy="15" rx="4" ry="6"/><ellipse cx="15" cy="8" rx="4" ry="6"/><ellipse cx="25" cy="8" rx="4" ry="6"/><ellipse cx="34" cy="15" rx="4" ry="6"/><path d="M20 15C13 15 5 26 8 31S16 32 20 32 30 36 32 31 27 15 20 15"/></svg><span>ПИТОМЕЦ</span>';
  let panel=G('div','petPanel86',box),item=SW('','Волк',panel,()=>cmd.hidden=!cmd.hidden),cmd=G('div','',panel);
+ const rescue=SW('rescue170','Реанимировать',panel,()=>{ctrl.tap('rescue170')})
+ rescue.hidden=true
  panel.hidden=box.hidden=true;
  function order(stay){
   let w=pet86(ctrl.host.state());if(!w||down86(w))return;
@@ -18281,6 +18306,12 @@ function petMenu86(ctrl){
   let out=down86(w);btn.classList.toggle('hurt86',out);
   if(!panel.hidden){
    item.disabled=out;if(out)cmd.hidden=true;
+   rescue.hidden=!out||!ctrl.host.client().touch
+   if(!rescue.hidden){
+    const far=dp(w.pos,s.player.pos)>2.8
+    rescue.disabled=far
+    hW(rescue,far?'Подойди ближе · до 2,8 м':'Реанимировать · 10 сек.')
+   }
    hW(item,'Волк · '+Math.ceil(w.hp)+' HP · '+Math.round(dp(w.pos,s.player.pos))+' м'+(out?' · Ранен':w.stay86?' · Сидит':' · Следует'))
   }
  }
@@ -22244,6 +22275,7 @@ var NK=class{el;cont;constructor(e,t){this.el=G(`div`,`rz-screen rz-menu`,e);let
    if(id!=null)try{if(node.hasPointerCapture(id))node.releasePointerCapture(id)}catch{}
   }
   this.releaseAll();this.st.taps.length=0
+  for(const key of this.el.querySelectorAll('.rz-tbtn.press'))key.classList.remove('press')
  };this.reset167=all;let empty=e=>{
   if(!e.touches?.length){
    if(e.type==='touchcancel')all();
@@ -22254,9 +22286,13 @@ var NK=class{el;cont;constructor(e,t){this.el=G(`div`,`rz-screen rz-menu`,e);let
  // Only retry missed menu navigation taps. Never repeat a craft, purchase or inventory transfer.
  let tap167=null,retry167,settle167;
  function clear167(){tap167=null;clearTimeout(retry167)}
- const sel167='.b-close,.rz-zoom-btn,.rz-cat,.rz-seg-btn,.rz-tab';
+ const sel167='.b-close,.rz-zoom-btn,.rz-cat,.rz-seg-btn,.rz-tab,.rz-map-close,.rz-pause .rz-mbtn,.rz-set-foot .rz-mbtn,.paw86,.rescue170';
  window.addEventListener('pointerdown',ev=>{
   clear167();
+  if(i&&ev.isPrimary&&ev.pointerType==='touch'){
+   if(x.drag.active)x.drag.cancel()
+   if(e.client().screen==='map')ee.view.cancel45()
+  }
   if(!i||!ev.isPrimary||ev.pointerType!=='touch'||editor59)return;
   const button=ev.target.closest?.(sel167);
   if(button&&n.contains(button)&&!button.disabled)
@@ -23302,7 +23338,15 @@ drawWarm(e){let t=this.view.renderer,n=[];e.traverse(e=>{e.frustumCulled&&(e.fru
  if(this.feed36){if(e==="Escape"||e==="KeyE")stop36(this);else if(e==="ArrowLeft"||e==="ArrowRight")this.feed36.cycle(e==="ArrowLeft"?-1:1);return}
 
 if(this.shop75){if(e==='Escape'||e==='KeyE')this.shop75.close();else if(/^Digit[1-4]$/.test(e))this.shop75.choice(+e.slice(-1)-1);return}
-if(e===`KeyE`&&this.client.screen===`none`&&this.sim.s.player.alive&&!this.sim.s.player.wounded&&!this.sim.s.player.sleeping&&(use129(this,true)||this.stable121?.use(true)||sleep112.use(this,true)||use74(this,true)||use66(this,true)||use55(this,true)||revive86(this,true)||tame76(this,true)||take48(this,true)||use42(this,true)||relight35(this,true)||menu46(this,true)||electric34(this,true)||rzShelf25(this,true)||rzWater22(this,true)||use40(this,true)||rzService19(this,true)||rzDriveUse(this)))return;let t=this.client,n=this.sim.s;if(e===`F8`&&this.opts.debug){this.toggleFreeCam();return}if(!this.freeCam&&t.screen!==`menu`&&t.screen!==`settings`&&t.screen!==`death`&&t.screen!==`victory`){if(n.player.sleeping&&n.player.alive&&t.screen===`none`){this.sim.wake(),this.input.locked||this.input.lock();return}if(this.build.radialKind===`hammer`&&(e===`KeyQ`||e===`KeyE`)){this.build.cycleTier(e===`KeyE`?1:-1);return}switch(e){case`Escape`:this.build.radialKind?(this.build.closeRadial(!1),t.radial=null):t.screen===`none`?this.openScreen(`pause`):t.screen===`pause`?this.cmd.resume():(t.screen===`inventory`||t.screen===`journal`||t.screen===`keypad`||t.screen===`map`)&&this.cmd.closeScreens();return;case`Tab`:t.screen===`inventory`?this.cmd.closeScreens():t.screen===`none`&&this.cmd.openInventory(`inventory`);return;case`KeyQ`:t.screen===`inventory`&&t.invTab===`craft`?this.cmd.closeScreens():(t.screen===`none`||t.screen===`inventory`)&&this.cmd.openInventory(`craft`);return;case`KeyJ`:t.screen===`journal`?this.cmd.closeScreens():t.screen===`none`&&this.cmd.openJournal();return;case`KeyG`:t.screen===`map`?this.cmd.closeScreens():t.screen===`none`&&n.player.alive&&(this.build.closeRadial(!1),t.radial=null,this.openScreen(`map`));return}if(t.screen===`none`&&n.player.alive&&!n.player.wounded){if(e.startsWith(`Digit`)){let n=Number(e.slice(5))-1;n>=0&&n<6&&(this.build.closeRadial(!1),t.radial=null,this.sim.selectBelt(n));return}if(e===`KeyR`){this.reloadPressed=!0,this.build.rotate();return}if(e===`KeyE`){let e=this.sim.target,t=e&&e.kind===`deployable`?n.deployables[e.id]:null;t&&(Nh(t.kind)||t.kind===`tc`)?(this.eDownAt=this.now(),this.eTarget=t):this.doInteract()}}}}keyUp(e){if(e==="KeyE")this.rescue86=null;e===`KeyE`&&(this.build.radialKind===`door`?(this.build.closeRadial(!0),this.client.radial=null):this.eDownAt!==null&&this.doInteract(),this.eDownAt=null,this.eTarget=null)}doInteract(){if(active129(this.sim.s.bio129?.act,now129()))return;if(start130(this))return;let e=this.sim.interact();if(e){if(e.type===`open`)this.client.openContainer=e.container,this.client.openTitle=e.title,this.openEntity=e.entity,this.cmd.openInventory(`inventory`);else if(e.type===`keypad`){let t=this.sim.s.deployables[e.entity];t&&this.openKeypad(t,e.mode)}else if(e.type===`vending`){let t=this.sim.s.deployables[e.entity],n=t&&t.vend!==void 0?rzVendSet(t.vend):void 0;if(!t||!n)return;this.client.vending={entity:t.id,rz:!!n.rz,title:n.rz?`ДЕПО · ЛОКОМОТИВ УР. ${rzEngine(this.sim.s).level} / 4`:`АВТОМАТ · ${n.title.toUpperCase()}`,offers:(n.rz?rzDepotOffers(this.sim.s):n.offers).map(e=>({...e}))},this.openEntity=t.id,this.cmd.openInventory(`inventory`)}}}openKeypad(e,t){this.client.keypad={entity:e.id,mode:t,title:t===`enter`?`ВВЕДИТЕ КОД`:t===`set`?`ЗАДАЙТЕ КОД`:`НОВЫЙ КОД`,typed:``,light:`none`},this.openScreen(`keypad`)}openScreen(e){if(e!=='research130'&&this.research130){this.research130.el.remove();this.research130=null}if(e!=='inventory'&&loot119.current?.a===this)loot119.clear();closePick52(this);let t=this.client,n=t.screen;if(this.auth46&&e!=="access46"){this.auth46.el.remove();this.auth46=null}if(this.feed36&&e!=="camera36"){this.feed36.el.remove();this.feed36=null;this.cameraOverride=null}t.screen=e,e===`none`?(t.openContainer=null,t.keypad=null,t.vending=null,this.openEntity=null,this.inSession&&!this.input.locked&&this.input.lock()):e===`pause`||e===`menu`||e===`death`||e===`victory`?this.input.releaseAll():this.input.release(),e!==`none`&&e!==n&&this.bus.emit({type:`ui`,sound:`open`})}makeCommands(){let e=this,t=e=>e;return{moveItem(n,r,i){if(loot119.owns(n.c)||loot119.owns(r.c))return false;let a=tm(e.sim.s,t(n),t(r),i);if(!a)report89(e,n,r);return a&&e.bus.emit({type:`ui`,sound:`drop`}),a},quickMove(t){if(loot119.owns(t.c))return loot119.take(t);if(im(e.sim.s,t,loot119.owns(e.client.openContainer)?null:e.client.openContainer))e.bus.emit({type:`ui`,sound:`drop`});else if(!e.client.openContainer)report89(e,t)},splitStack(t){if(loot119.owns(t.c))return;nm(e.sim.s,t)&&e.bus.emit({type:`ui`,sound:`drop`})},dropItem(t,n){if(loot119.owns(t.c))return;e.sim.dropFromSlot(t,n)},unequip47(){remove47(e.sim.s,e.bus)},useItem(t,explicit114=false){if(loot119.owns(t.c))return;if([Np,Pp].includes(t.c)&&Qp(e.sim.s,t)?.id==='beach157')return openBeach157(e);if(explicit114&&Qp(e.sim.s,t)?.id==='door_key')return duplicate114(e.sim,t);if(select63(e,t)||choose52(e,t)||equip47(e.sim.s,t,e.bus))return;let n=Qp(e.sim.s,t);n&&(cp[n.id].wear?(im(e.sim.s,t,null)||report89(e,t)):e.sim.useItem(t))},selectBelt(t){e.sim.selectBelt(t)},craft(t,n){return Vw(e.sim.ctx,t,n)},cancelCraft(t){Hw(e.sim.ctx,t)},craftCheck(t,n){return zw(e.sim.ctx,t,n)},toggleOpenContainer(){let t=e.client.openContainer;if(!t)return;let n=e.sim.s.containers[t],r=n?.entity===void 0?void 0:e.sim.s.deployables[n.entity];r&&((r.kind==="kiln47"||r.kind===`furnace`)||r.kind===`campfire`?Yw(e.sim.ctx,r):r.kind===`recycler`&&sT(e.sim.ctx,r))},closeScreens(){let t=!!e.client.openContainer;e.openScreen(`none`),t&&e.bus.emit({type:`container_close`})},openInventory(t){e.client.invTab=t,e.client.screen!==`inventory`&&e.openScreen(`inventory`)},keypadPress(t){let n=e.client.keypad;if(!n)return;let r=e.sim.s.deployables[n.entity];if(r&&!(e.keypadCloseAt||e.keypadClearAt)){if(t===`C`){n.typed=``,n.light=`none`,e.bus.emit({type:`lock_beep`,id:r.id,digit:`C`,pos:r.pos});return}if(!(!/^\d$/.test(t)||n.typed.length>=4)&&(n.typed+=t,e.bus.emit({type:`lock_beep`,id:r.id,digit:t,pos:r.pos}),n.typed.length===4)){let t=e.sim.submitCode(r.id,n.mode,n.typed);n.light=t?`green`:`red`,t?e.keypadCloseAt=e.now()+.7:e.keypadClearAt=e.now()+.7}}},newGame(){rzWaypoint=null;rzWagReset();e.audio.unlock(),e.input.enterFullscreen().then(()=>{!e.input.locked&&e.client.screen===`none`&&e.input.lock()}),e.inSession&&e.newSession(),e.inSession=!0,e.sim,e.client.screen=`none`},continueGame(){let t=XQ(e.opts.seed,e.world);if(!t){e.client.canContinue=!1;return}e.audio.unlock(),e.input.enterFullscreen().then(()=>{!e.input.locked&&e.client.screen===`none`&&e.input.lock()}),e.newSession(t),e.inSession=!0,t.player.alive?e.client.screen=`none`:e.openScreen(`death`)},openSettings(t){e.settingsFrom=t,e.openScreen(`settings`)},applySettings(t){let changed=t.quality!==e.settings.quality||t.smartScale!==e.settings.smartScale,shadowChanged=level73(t)!==level73(e.settings)||!!t.noShadows162!==!!e.settings.noShadows162;e.settings={...t},rzGrassOn=t.grass!==!1,e.client.settings=e.settings,l0(e.settings);if(!changed&&shadowChanged){shadow73=profile73(t,!!rzM);e.view.renderer.shadowMap.enabled=!shadow73.off;if(e.worldView?.sun)rzSun17(e.worldView.sun)}changed?e.applyView():(e.view.camera.fov=e.settings.fov,e.view.camera.updateProjectionMatrix(),e.audio?.setVolumes(t.volMaster,t.volSfx,t.volAmbient))},backFromSettings(){e.openScreen(e.settingsFrom===`pause`?`pause`:`menu`)},resume(){e.audio.unlock(),e.openScreen(`none`)},quitToMenu(){if(net105.room){save106.finish(e);return}e.save(),e.inSession=!1,e.newSession(),e.openScreen(`menu`),document.fullscreenElement&&document.exitFullscreen().catch(()=>{})},respawn(t){e.sim.respawn(t)&&(e.openScreen(`none`),e.input.lock())},openJournal(){e.openScreen(`journal`)},vendBuy(t,n){let r=e.client.vending;if(!r)return!1;let i=e.sim.vendBuy(r.entity,t,n);return i&&r.rz&&(r.offers=rzDepotOffers(e.sim.s),r.title=`ДЕПО · ЛОКОМОТИВ УР. ${rzEngine(e.sim.s).level} / 4`),e.bus.emit({type:`ui`,sound:i?`click`:`error`}),i}}}applyView(){this.view.camera.fov=this.settings.fov,this.view.camera.updateProjectionMatrix(),this.sim&&(this.sim.survivors.settings={count:`normal`,skill:`normal`});rzM=a0()?RZM[this.settings.quality]||RZM.medium:null;shadow73=profile73(this.settings,!!rzM);let e=rzM?rzM.world:Ef(this.settings.quality);rzDetSet(this.settings.quality),this.worldView?.setQuality(e),VF(e),this.view.renderer.shadowMap.enabled=!shadow73.off,this.view.setQuality(this.settings.quality);let t=this.settings.quality;$1(rzM?rzM.lod:t===`phone`?{lodDist:18,slowDist:35,hideDist:150,shadows:!1}:t===`low`?{lodDist:24,slowDist:45,hideDist:180,shadows:!1}:t===`medium`?{lodDist:30,slowDist:55,hideDist:220,shadows:!0}:{lodDist:t===`ultra`?48:36,slowDist:t===`ultra`?80:60,hideDist:240,shadows:!0}),this.audio?.setVolumes(this.settings.volMaster,this.settings.volSfx,this.settings.volAmbient)}frame=e=>{requestAnimationFrame(this.frame);if(!rzFrame17(this,e)||live139.tick(this))return;let t=this.lastNow?Math.min(.1,(e-this.lastNow)/1e3):1/60;this.lastNow=e,this.perf.frame(e),rzPlayTick(t,this.inSession&&![`pause`,`menu`,`settings`].includes(this.client.screen)),this.autoQ&&this.stepAutoQuality(t);let n=this.client,r=this.sim.s,i=this.input,a=this.now();if(this.client.touch){let e=this.ui.touch?.();if(e){let t=i.applyTouch(e);for(let e of t.taps){let t=i0[e]??(e.startsWith(`belt`)?`Digit${Number(e.slice(4))+1}`:null);t&&(this.keyDown(t),this.keyUp(t))}t.useDown&&this.keyDown(`KeyE`),t.useUp&&this.keyUp(`KeyE`)}}let o=i.takeMouse(),s=this.inSession&&n.screen===`none`&&r.player.alive&&!r.player.sleeping&&!r.player.wounded&&!this.freeCam;if(this.freeCam&&i.locked){let e=.0022*this.settings.sensitivity;this.freeCam.yaw-=o.dx*e,this.freeCam.pitch=Math.max(-1.55,Math.min(1.55,this.freeCam.pitch-o.dy*e))}if(s&&i.locked&&!r.trip66?.path104){if(this.build.radialKind)this.build.radialMouse(o.dx,o.dy);else{let e=.0022*this.settings.sensitivity*(this.sim.held()==="binoculars"&&i.secondary?.25:1);r.player.yaw-=o.dx*e,r.player.pitch=Math.max(-1.55,Math.min(1.55,r.player.pitch-o.dy*e)),this.fp.addLook(o.dx,o.dy)}}if(s&&!this.stable121?.current&&!active129(r.bio129?.act,now129())){if(i.secondaryPressed&&!this.build.radialKind&&o0(this.sim.held())){let e=this.sim.target;e&&(e.kind===`pickup`||e.kind===`drop`||e.kind===`arrow`||e.kind===`carcass`)&&this.doInteract()}i.secondaryPressed&&!this.build.radialKind&&this.build.openBuildRadial(),i.secondaryReleased&&(this.build.radialKind===`build`||this.build.radialKind===`hammer`)&&(this.build.closeRadial(!0),n.radial=null),i.primaryPressed&&this.build.primary(),this.eDownAt!==null&&this.eTarget&&!this.build.radialKind&&a-this.eDownAt>t0&&(this.build.openUseRadial(this.eTarget),this.eDownAt=null)}this.build.radialKind||(n.radial=null),this.keypadClearAt&&a>this.keypadClearAt&&(this.keypadClearAt=0,n.keypad&&(n.keypad.typed=``,n.keypad.light=`none`)),this.keypadCloseAt&&a>this.keypadCloseAt&&(this.keypadCloseAt=0,n.screen===`keypad`&&this.cmd.closeScreens());let c=this.inSession&&n.screen!==`pause`&&n.screen!==`menu`&&n.screen!==`settings`;if(this.shop75&&(!c||this.client.screen!=="none"||rzService19(this)?.text!=="АВИАЛАВКА"))this.shop75.close();this.shop75?.refresh?.();hud55(this,c);hud74(this,c);rotor78(this,c);boatSound82(this,c);controls76(this,c);rescueTick86(this,t,c);rzDriveTick(this,t,c);rzXingTick(this,t,c);rzAimTick(this,t,c);if(c){let e=(e,t)=>i.down(e)||(t?i.down(t):!1),a=this.sim.held(),o=!this.build.radialKind&&a!==`building_plan`&&!(a&&cp[a].deploy);this.sim.openContainer=n.openContainer;let c={fwd:s?i.axis?i.axis.fwd:+!!e(`KeyW`)-!!e(`KeyS`):0,right:s?i.axis?i.axis.right:+!!e(`KeyD`)-!!e(`KeyA`):0,jump:s&&e(`Space`),sprint:s&&!(i.secondary&&(a==="wooden_spear"||a==="bow"||a==="binoculars"||zT[a]))&&e(`ShiftLeft`,`ShiftRight`),crouch:s&&e(`KeyC`,`ControlLeft`),primary:s&&o&&i.primary,secondary:s&&!this.build.radialKind&&i.secondary,reload:s&&this.reloadPressed};if(r.trip66)this.axis76=s&&!r.trip66.path104?(+!!e('KeyW')-!!e('KeyS')):0;if(r.fly74)this.control74=c;if(this.stable121?.current)c=this.stable121.input(c,t);else if(this.shop75||r.trip66||r.fly74)c={fwd:0,right:0,sprint:false,jump:false,primary:false,secondary:false,crouch:false,reload:false};else if(this.sim.s.ride55)c=input55(this,c);else{c=input42(this,c);this.objs?.rzTrain?.d&&(c=rzAboardInput(this,c,t))}tick129(this,c);this.simAcc=Math.min(this.simAcc+t,n0*6);let l=0;for(;this.simAcc>=n0;){let e=r.player.pos;this.prevFeet={x:e.x,y:e.y,z:e.z},!r.trip66&&step55(this,n0);this.sim.update(n0,this.ladder40?{...c,fwd:0,right:0,jump:false,sprint:false,primary:false,secondary:false}:c),c.reload=!1,this.simAcc-=n0,l++;if(r.trip66)tick66(this,n0);else{rzSeatPin(this);step40(this,n0);pin42(this,n0);pin55(this);step74(this,n0)}if(this.world.test108)keep108(this.sim)}l&&(this.reloadPressed=!1),GQ(this.sim),r.time.t-this.savedAt>=60&&this.save(),n.openContainer&&(!r.containers[n.openContainer]||this.openEntityTooFar())&&this.cmd.closeScreens()}c||(this.reloadPressed=!1),i.endFrame(),this.build.update(n),(this.freeCam||this.cameraOverride)&&(this.build.preview.piece=null,this.build.preview.deploy=null,n.targetHealth=null),n.crosshair=s,n.hint=n.screen===`none`&&!this.build.radialKind?this.hintFor(a):null,n.workbench=this.inSession?Rw(this.sim.ctx):0,n.privilege=this.inSession?wh(r,r.player.pos,`player`):null,n.sessionSeconds=r.time.t,rzInspect14(this,n),this.aimK+=(+!!this.sim.aiming-this.aimK)*Math.min(1,t*12),this.aimK<.001&&(this.aimK=0),n.aim=this.sim.held()===`bow`?this.sim.bowDraw:this.sim.held()===`wooden_spear`?this.sim.spearReady:this.aimK;let l=this.sim.held(),u=this.settings.fov-(l===`bow`?kD(`bow`,this.sim.bowDraw):kD(l,n.aim));let zoom21=l==="binoculars"&&this.inSession&&n.screen==="none"&&r.player.alive&&!r.player.sleeping&&!r.player.wounded&&!this.freeCam&&!this.cameraOverride&&i.secondary&&this.sim.aiming;
+if(e===`KeyE`&&this.client.screen===`none`&&this.sim.s.player.alive&&!this.sim.s.player.wounded&&!this.sim.s.player.sleeping&&(use129(this,true)||this.stable121?.use(true)||sleep112.use(this,true)||use74(this,true)||use66(this,true)||use55(this,true)||revive86(this,true)||tame76(this,true)||take48(this,true)||use42(this,true)||relight35(this,true)||menu46(this,true)||electric34(this,true)||rzShelf25(this,true)||rzWater22(this,true)||use40(this,true)||rzService19(this,true)||rzDriveUse(this)))return;let t=this.client,n=this.sim.s;if(e===`F8`&&this.opts.debug){this.toggleFreeCam();return}if(!this.freeCam&&t.screen!==`menu`&&t.screen!==`settings`&&t.screen!==`death`&&t.screen!==`victory`){if(n.player.sleeping&&n.player.alive&&t.screen===`none`){this.sim.wake(),this.input.locked||this.input.lock();return}if(this.build.radialKind===`hammer`&&(e===`KeyQ`||e===`KeyE`)){this.build.cycleTier(e===`KeyE`?1:-1);return}switch(e){case`Escape`:this.build.radialKind?(this.build.closeRadial(!1),t.radial=null):t.screen===`none`?this.openScreen(`pause`):t.screen===`pause`?this.cmd.resume():(t.screen===`inventory`||t.screen===`journal`||t.screen===`keypad`||t.screen===`map`)&&this.cmd.closeScreens();return;case`Tab`:t.screen===`inventory`?this.cmd.closeScreens():t.screen===`none`&&this.cmd.openInventory(`inventory`);return;case`KeyQ`:t.screen===`inventory`&&t.invTab===`craft`?this.cmd.closeScreens():(t.screen===`none`||t.screen===`inventory`)&&this.cmd.openInventory(`craft`);return;case`KeyJ`:t.screen===`journal`?this.cmd.closeScreens():t.screen===`none`&&this.cmd.openJournal();return;case`KeyG`:t.screen===`map`?this.cmd.closeScreens():t.screen===`none`&&n.player.alive&&(this.build.closeRadial(!1),t.radial=null,this.openScreen(`map`));return}if(t.screen===`none`&&n.player.alive&&!n.player.wounded){if(e.startsWith(`Digit`)){let n=Number(e.slice(5))-1;n>=0&&n<6&&(this.build.closeRadial(!1),t.radial=null,this.sim.selectBelt(n));return}if(e===`KeyR`){this.reloadPressed=!0,this.build.rotate();return}if(e===`KeyE`){let e=this.sim.target,t=e&&e.kind===`deployable`?n.deployables[e.id]:null;t&&(Nh(t.kind)||t.kind===`tc`)?(this.eDownAt=this.now(),this.eTarget=t):this.doInteract()}}}}keyUp(e){if(e==="KeyE"&&!this.client.touch)this.rescue86=null;e===`KeyE`&&(this.build.radialKind===`door`?(this.build.closeRadial(!0),this.client.radial=null):this.eDownAt!==null&&this.doInteract(),this.eDownAt=null,this.eTarget=null)}doInteract(){if(active129(this.sim.s.bio129?.act,now129()))return;if(start130(this))return;let e=this.sim.interact();if(e){if(e.type===`open`)this.client.openContainer=e.container,this.client.openTitle=e.title,this.openEntity=e.entity,this.cmd.openInventory(`inventory`);else if(e.type===`keypad`){let t=this.sim.s.deployables[e.entity];t&&this.openKeypad(t,e.mode)}else if(e.type===`vending`){let t=this.sim.s.deployables[e.entity],n=t&&t.vend!==void 0?rzVendSet(t.vend):void 0;if(!t||!n)return;this.client.vending={entity:t.id,rz:!!n.rz,title:n.rz?`ДЕПО · ЛОКОМОТИВ УР. ${rzEngine(this.sim.s).level} / 4`:`АВТОМАТ · ${n.title.toUpperCase()}`,offers:(n.rz?rzDepotOffers(this.sim.s):n.offers).map(e=>({...e}))},this.openEntity=t.id,this.cmd.openInventory(`inventory`)}}}openKeypad(e,t){this.client.keypad={entity:e.id,mode:t,title:t===`enter`?`ВВЕДИТЕ КОД`:t===`set`?`ЗАДАЙТЕ КОД`:`НОВЫЙ КОД`,typed:``,light:`none`},this.openScreen(`keypad`)}openScreen(e){if(e!=='research130'&&this.research130){this.research130.el.remove();this.research130=null}if(e!=='inventory'&&loot119.current?.a===this)loot119.clear();closePick52(this);let t=this.client,n=t.screen;if(this.auth46&&e!=="access46"){this.auth46.el.remove();this.auth46=null}if(this.feed36&&e!=="camera36"){this.feed36.el.remove();this.feed36=null;this.cameraOverride=null}t.screen=e,e===`none`?(t.openContainer=null,t.keypad=null,t.vending=null,this.openEntity=null,this.inSession&&!this.input.locked&&this.input.lock()):e===`pause`||e===`menu`||e===`death`||e===`victory`?this.input.releaseAll():this.input.release(),e!==`none`&&e!==n&&this.bus.emit({type:`ui`,sound:`open`})}makeCommands(){let e=this,t=e=>e;return{moveItem(n,r,i){if(loot119.owns(n.c)||loot119.owns(r.c))return false;let a=tm(e.sim.s,t(n),t(r),i);if(!a)report89(e,n,r);return a&&e.bus.emit({type:`ui`,sound:`drop`}),a},quickMove(t){if(loot119.owns(t.c))return loot119.take(t);if(im(e.sim.s,t,loot119.owns(e.client.openContainer)?null:e.client.openContainer))e.bus.emit({type:`ui`,sound:`drop`});else if(!e.client.openContainer)report89(e,t)},splitStack(t){if(loot119.owns(t.c))return;nm(e.sim.s,t)&&e.bus.emit({type:`ui`,sound:`drop`})},dropItem(t,n){if(loot119.owns(t.c))return;e.sim.dropFromSlot(t,n)},unequip47(){remove47(e.sim.s,e.bus)},useItem(t,explicit114=false){if(loot119.owns(t.c))return;if([Np,Pp].includes(t.c)&&Qp(e.sim.s,t)?.id==='beach157')return openBeach157(e);if(explicit114&&Qp(e.sim.s,t)?.id==='door_key')return duplicate114(e.sim,t);if(select63(e,t)||choose52(e,t)||equip47(e.sim.s,t,e.bus))return;let n=Qp(e.sim.s,t);n&&(cp[n.id].wear?(im(e.sim.s,t,null)||report89(e,t)):e.sim.useItem(t))},selectBelt(t){e.sim.selectBelt(t)},craft(t,n){return Vw(e.sim.ctx,t,n)},cancelCraft(t){Hw(e.sim.ctx,t)},craftCheck(t,n){return zw(e.sim.ctx,t,n)},toggleOpenContainer(){let t=e.client.openContainer;if(!t)return;let n=e.sim.s.containers[t],r=n?.entity===void 0?void 0:e.sim.s.deployables[n.entity];r&&((r.kind==="kiln47"||r.kind===`furnace`)||r.kind===`campfire`?Yw(e.sim.ctx,r):r.kind===`recycler`&&sT(e.sim.ctx,r))},closeScreens(){let t=!!e.client.openContainer;e.openScreen(`none`),t&&e.bus.emit({type:`container_close`})},openInventory(t){e.client.invTab=t,e.client.screen!==`inventory`&&e.openScreen(`inventory`)},keypadPress(t){let n=e.client.keypad;if(!n)return;let r=e.sim.s.deployables[n.entity];if(r&&!(e.keypadCloseAt||e.keypadClearAt)){if(t===`C`){n.typed=``,n.light=`none`,e.bus.emit({type:`lock_beep`,id:r.id,digit:`C`,pos:r.pos});return}if(!(!/^\d$/.test(t)||n.typed.length>=4)&&(n.typed+=t,e.bus.emit({type:`lock_beep`,id:r.id,digit:t,pos:r.pos}),n.typed.length===4)){let t=e.sim.submitCode(r.id,n.mode,n.typed);n.light=t?`green`:`red`,t?e.keypadCloseAt=e.now()+.7:e.keypadClearAt=e.now()+.7}}},newGame(){rzWaypoint=null;rzWagReset();e.audio.unlock(),e.input.enterFullscreen().then(()=>{!e.input.locked&&e.client.screen===`none`&&e.input.lock()}),e.inSession&&e.newSession(),e.inSession=!0,e.sim,e.client.screen=`none`},continueGame(){let t=XQ(e.opts.seed,e.world);if(!t){e.client.canContinue=!1;return}e.audio.unlock(),e.input.enterFullscreen().then(()=>{!e.input.locked&&e.client.screen===`none`&&e.input.lock()}),e.newSession(t),e.inSession=!0,t.player.alive?e.client.screen=`none`:e.openScreen(`death`)},openSettings(t){e.settingsFrom=t,e.openScreen(`settings`)},applySettings(t){let changed=t.quality!==e.settings.quality||t.smartScale!==e.settings.smartScale,shadowChanged=level73(t)!==level73(e.settings)||!!t.noShadows162!==!!e.settings.noShadows162;e.settings={...t},rzGrassOn=t.grass!==!1,e.client.settings=e.settings,l0(e.settings);if(!changed&&shadowChanged){shadow73=profile73(t,!!rzM);e.view.renderer.shadowMap.enabled=!shadow73.off;if(e.worldView?.sun)rzSun17(e.worldView.sun)}changed?e.applyView():(e.view.camera.fov=e.settings.fov,e.view.camera.updateProjectionMatrix(),e.audio?.setVolumes(t.volMaster,t.volSfx,t.volAmbient))},backFromSettings(){e.openScreen(e.settingsFrom===`pause`?`pause`:`menu`)},resume(){e.audio.unlock(),e.openScreen(`none`)},quitToMenu(){if(net105.room){save106.finish(e);return}e.save(),e.inSession=!1,e.newSession(),e.openScreen(`menu`),document.fullscreenElement&&document.exitFullscreen().catch(()=>{})},respawn(t){e.sim.respawn(t)&&(e.openScreen(`none`),e.input.lock())},openJournal(){e.openScreen(`journal`)},vendBuy(t,n){let r=e.client.vending;if(!r)return!1;let i=e.sim.vendBuy(r.entity,t,n);return i&&r.rz&&(r.offers=rzDepotOffers(e.sim.s),r.title=`ДЕПО · ЛОКОМОТИВ УР. ${rzEngine(e.sim.s).level} / 4`),e.bus.emit({type:`ui`,sound:i?`click`:`error`}),i}}}applyView(){this.view.camera.fov=this.settings.fov,this.view.camera.updateProjectionMatrix(),this.sim&&(this.sim.survivors.settings={count:`normal`,skill:`normal`});rzM=a0()?RZM[this.settings.quality]||RZM.medium:null;shadow73=profile73(this.settings,!!rzM);let e=rzM?rzM.world:Ef(this.settings.quality);rzDetSet(this.settings.quality),this.worldView?.setQuality(e),VF(e),this.view.renderer.shadowMap.enabled=!shadow73.off,this.view.setQuality(this.settings.quality);let t=this.settings.quality;$1(rzM?rzM.lod:t===`phone`?{lodDist:18,slowDist:35,hideDist:150,shadows:!1}:t===`low`?{lodDist:24,slowDist:45,hideDist:180,shadows:!1}:t===`medium`?{lodDist:30,slowDist:55,hideDist:220,shadows:!0}:{lodDist:t===`ultra`?48:36,slowDist:t===`ultra`?80:60,hideDist:240,shadows:!0}),this.audio?.setVolumes(this.settings.volMaster,this.settings.volSfx,this.settings.volAmbient)}frame=e=>{requestAnimationFrame(this.frame);if(!rzFrame17(this,e)||live139.tick(this))return;let t=this.lastNow?Math.min(.1,(e-this.lastNow)/1e3):1/60;this.lastNow=e,this.perf.frame(e),rzPlayTick(t,this.inSession&&![`pause`,`menu`,`settings`].includes(this.client.screen)),this.autoQ&&this.stepAutoQuality(t);let n=this.client,r=this.sim.s,i=this.input,a=this.now();if(this.client.touch){let e=this.ui.touch?.();if(e){let t=i.applyTouch(e);for(let e of t.taps){
+ if(e==='rescue170'){
+  if(n.screen==='none'){
+   if(revive86(this,true)){const panel=this.ui.root.querySelector('.petPanel86');if(panel)panel.hidden=true}
+   else this.bus.emit({type:'message',kind:'info',text:'Подойди к волку без преград между вами'})
+  }
+  continue
+ }
+ let t=i0[e]??(e.startsWith(`belt`)?`Digit${Number(e.slice(4))+1}`:null);t&&(this.keyDown(t),this.keyUp(t))}t.useDown&&this.keyDown(`KeyE`),t.useUp&&this.keyUp(`KeyE`)}}let o=i.takeMouse(),s=this.inSession&&n.screen===`none`&&r.player.alive&&!r.player.sleeping&&!r.player.wounded&&!this.freeCam;if(this.freeCam&&i.locked){let e=.0022*this.settings.sensitivity;this.freeCam.yaw-=o.dx*e,this.freeCam.pitch=Math.max(-1.55,Math.min(1.55,this.freeCam.pitch-o.dy*e))}if(s&&i.locked&&!r.trip66?.path104){if(this.build.radialKind)this.build.radialMouse(o.dx,o.dy);else{let e=.0022*this.settings.sensitivity*(this.sim.held()==="binoculars"&&i.secondary?.25:1);r.player.yaw-=o.dx*e,r.player.pitch=Math.max(-1.55,Math.min(1.55,r.player.pitch-o.dy*e)),this.fp.addLook(o.dx,o.dy)}}if(s&&!this.stable121?.current&&!active129(r.bio129?.act,now129())){if(i.secondaryPressed&&!this.build.radialKind&&o0(this.sim.held())){let e=this.sim.target;e&&(e.kind===`pickup`||e.kind===`drop`||e.kind===`arrow`||e.kind===`carcass`)&&this.doInteract()}i.secondaryPressed&&!this.build.radialKind&&this.build.openBuildRadial(),i.secondaryReleased&&(this.build.radialKind===`build`||this.build.radialKind===`hammer`)&&(this.build.closeRadial(!0),n.radial=null),i.primaryPressed&&this.build.primary(),this.eDownAt!==null&&this.eTarget&&!this.build.radialKind&&a-this.eDownAt>t0&&(this.build.openUseRadial(this.eTarget),this.eDownAt=null)}this.build.radialKind||(n.radial=null),this.keypadClearAt&&a>this.keypadClearAt&&(this.keypadClearAt=0,n.keypad&&(n.keypad.typed=``,n.keypad.light=`none`)),this.keypadCloseAt&&a>this.keypadCloseAt&&(this.keypadCloseAt=0,n.screen===`keypad`&&this.cmd.closeScreens());let c=this.inSession&&n.screen!==`pause`&&n.screen!==`menu`&&n.screen!==`settings`;if(this.shop75&&(!c||this.client.screen!=="none"||rzService19(this)?.text!=="АВИАЛАВКА"))this.shop75.close();this.shop75?.refresh?.();hud55(this,c);hud74(this,c);rotor78(this,c);boatSound82(this,c);controls76(this,c);rescueTick86(this,t,c);rzDriveTick(this,t,c);rzXingTick(this,t,c);rzAimTick(this,t,c);if(c){let e=(e,t)=>i.down(e)||(t?i.down(t):!1),a=this.sim.held(),o=!this.build.radialKind&&a!==`building_plan`&&!(a&&cp[a].deploy);this.sim.openContainer=n.openContainer;let c={fwd:s?i.axis?i.axis.fwd:+!!e(`KeyW`)-!!e(`KeyS`):0,right:s?i.axis?i.axis.right:+!!e(`KeyD`)-!!e(`KeyA`):0,jump:s&&e(`Space`),sprint:s&&!(i.secondary&&(a==="wooden_spear"||a==="bow"||a==="binoculars"||zT[a]))&&e(`ShiftLeft`,`ShiftRight`),crouch:s&&e(`KeyC`,`ControlLeft`),primary:s&&o&&i.primary,secondary:s&&!this.build.radialKind&&i.secondary,reload:s&&this.reloadPressed};if(r.trip66)this.axis76=s&&!r.trip66.path104?(+!!e('KeyW')-!!e('KeyS')):0;if(r.fly74)this.control74=c;if(this.stable121?.current)c=this.stable121.input(c,t);else if(this.shop75||r.trip66||r.fly74)c={fwd:0,right:0,sprint:false,jump:false,primary:false,secondary:false,crouch:false,reload:false};else if(this.sim.s.ride55)c=input55(this,c);else{c=input42(this,c);this.objs?.rzTrain?.d&&(c=rzAboardInput(this,c,t))}tick129(this,c);this.simAcc=Math.min(this.simAcc+t,n0*6);let l=0;for(;this.simAcc>=n0;){let e=r.player.pos;this.prevFeet={x:e.x,y:e.y,z:e.z},!r.trip66&&step55(this,n0);this.sim.update(n0,this.ladder40?{...c,fwd:0,right:0,jump:false,sprint:false,primary:false,secondary:false}:c),c.reload=!1,this.simAcc-=n0,l++;if(r.trip66)tick66(this,n0);else{rzSeatPin(this);step40(this,n0);pin42(this,n0);pin55(this);step74(this,n0)}if(this.world.test108)keep108(this.sim)}l&&(this.reloadPressed=!1),GQ(this.sim),r.time.t-this.savedAt>=60&&this.save(),n.openContainer&&(!r.containers[n.openContainer]||this.openEntityTooFar())&&this.cmd.closeScreens()}c||(this.reloadPressed=!1),i.endFrame(),this.build.update(n),(this.freeCam||this.cameraOverride)&&(this.build.preview.piece=null,this.build.preview.deploy=null,n.targetHealth=null),n.crosshair=s,n.hint=n.screen===`none`&&!this.build.radialKind?this.hintFor(a):null,n.workbench=this.inSession?Rw(this.sim.ctx):0,n.privilege=this.inSession?wh(r,r.player.pos,`player`):null,n.sessionSeconds=r.time.t,rzInspect14(this,n),this.aimK+=(+!!this.sim.aiming-this.aimK)*Math.min(1,t*12),this.aimK<.001&&(this.aimK=0),n.aim=this.sim.held()===`bow`?this.sim.bowDraw:this.sim.held()===`wooden_spear`?this.sim.spearReady:this.aimK;let l=this.sim.held(),u=this.settings.fov-(l===`bow`?kD(`bow`,this.sim.bowDraw):kD(l,n.aim));let zoom21=l==="binoculars"&&this.inSession&&n.screen==="none"&&r.player.alive&&!r.player.sleeping&&!r.player.wounded&&!this.freeCam&&!this.cameraOverride&&i.secondary&&this.sim.aiming;
  if(zoom21){u=360/Math.PI*Math.atan(Math.tan(this.settings.fov*Math.PI/360)/4);n.crosshair=false}
  rzOptic21(this,zoom21);
  let glass47=weapon47(l)&&cm(r)?.scope47;
@@ -23778,7 +23822,7 @@ const coop107={
    const ride=this.ride(p)
    if(ride){e.point.copy(ride);return}
    // Track the actual packet cadence. Reserve a bigger buffer on jittery links.
-   const delay=Math.min(310,Math.max(48,e.interval*.52+e.jitter*.72))
+   const delay=Math.min(240,Math.max(40,e.interval*.46+e.jitter*.52))
    const t=now-delay
    while(frames.length>2&&frames[1].time<=t)frames.shift()
    const first=frames[0],next=frames[1]
@@ -23800,7 +23844,7 @@ const coop107={
    }
    const dist=e.point.distanceTo(V1)
    const step=Math.max(.001,Math.min(.065,dt))
-   const rate=dist>4?Math.min(55,14+dist*4.7):p[10]?.horse121!=null?15:dist<1.1&&e.vel.lengthSq()>.01?Math.min(10,Math.max(4,e.vel.length()*1.38)):10
+   const rate=dist>4?Math.min(55,14+dist*4.7):p[10]?.horse121!=null?15:dist<1.1&&e.vel.lengthSq()>.01?Math.min(12,Math.max(5,e.vel.length()*1.55)):12
    e.point.lerp(V1,Math.min(1-Math.exp(-step*30),rate*step/Math.max(.0001,dist)))
  }
 }
@@ -23944,10 +23988,17 @@ const town116={
    if(!net105.town116){
      // Older relays forward survivor rows. Leave their schema intact and
      // append one optional village block, without sharing personal saves.
+     if(!host&&this.seen170)req.seen170=this.seen170
      const row=req.ai?.find(x=>x[0]==='survivors')
      if(host&&row&&!this.legacyRejected){
-       const town=this.pack(sim.s).data
-       if(this.valid(town))row.push({town116:town})
+       if(!this.cache170||this.dirty||req.refresh||flush||this.cache170.state!==sim.s||performance.now()-this.cache170.at>950){
+         const town=this.pack(sim.s).data
+         if(!this.valid(town)){this.cache170=null;return}
+         const sig=JSON.stringify({...town,h:town.h.map(v=>v.map((x,i)=>i===6?0:x))})
+         const version=this.cache170?.sig===sig?this.cache170.version:net105.token()
+         this.cache170={town,version,state:sim.s,sig,at:performance.now()};this.dirty=false
+       }
+       row.push({town116:this.cache170.town,version170:this.cache170.version})
      }
      return
    }
@@ -23971,6 +24022,7 @@ const town116={
  },
  receive(r,sim,first,becameHost){
    const managed=net105.town116
+   if(first||becameHost){this.seen170=null;this.cache170=null}
    if(managed&&r.townRev!=null)this.rev=r.townRev
    if(r.townAck!=null&&this.pending?.seq===r.townAck){
      this.ack=this.pending.sig;this.pending=null;this.ready=true
@@ -23988,6 +24040,10 @@ const town116={
      if(managed||old!==this.legacySig||becameHost||first){
        this.apply(sim,town,Math.max(0,(r.now-(r.townAt||r.now))/1000))
        this.ack=null;this.ready=true
+     }
+     if(!managed&&!r.host){
+       const ver=r.ai?.find(row=>row?.[0]==='survivors'&&row[24]?.town116)?.[24].version170
+       this.seen170=typeof ver==='string'&&/^[a-f0-9]{64}$/.test(ver)?ver:null
      }
    }
    if(this.ready&&(!r.host||becameHost)&&r.ai)this.link(sim.s)
@@ -24965,6 +25021,59 @@ function ownerPanel162(){
  dialog.showModal()
 }
 
+// Retry only requests that can be replayed with the same body and session.
+// Purchases, trades, save writes and live sync keep their existing delivery rules.
+const messages169={
+ offline169:'Нет подключения к интернету.',
+ timeout169:'Сервер долго не отвечает. Проверьте связь и попробуйте снова.',
+ blocked169:'Сервер отклонил подключение из этой сети.',
+ response169:'Вместо ответа игры пришла другая страница. Проверьте доступ к серверу.',
+ unavailable169:'Сервер игры временно недоступен. Попробуйте чуть позже.',
+ network169:'Не удалось связаться с сервером игры после нескольких попыток.',
+ limit169:'Слишком много запросов. Подождите немного.',
+ file169:'Вход доступен в онлайн-версии игры. Откройте её по ссылке.'
+}
+function pause169(ms){
+ return new Promise(resolve=>{
+  const finish=()=>{clearTimeout(id);window.removeEventListener?.('online',finish);resolve()}
+  const id=setTimeout(finish,ms)
+  window.addEventListener('online',finish,{once:true})
+ })
+}
+async function connect169(send,op,progress){
+ const waits=op==='status160'?[8000,14000]:[12000,18000,18000]
+ const until=performance.now()+33000
+ for(let i=0;i<waits.length;i++){
+  const ms=Math.min(waits[i],until-performance.now())
+  if(ms<100)throw Error('timeout169')
+  const slow=progress&&setTimeout(()=>progress('Ждём ответ сервера…'),4500)
+  let failure
+  try{return await send(ms)}
+  catch(e){
+   if(!e.transient169)throw e
+   failure=e
+  }finally{if(slow)clearTimeout(slow)}
+  const offline=typeof navigator!=='undefined'&&navigator.onLine===false
+  const delay=offline?5000:Math.round((i?1600:540)+Math.random()*300)
+  if(i+1>=waits.length||performance.now()+delay+100>=until)throw offline?Error('offline169'):failure
+  progress?.(offline?'Ждём восстановления сети…':'Восстанавливаем связь… Попытка '+(i+2)+' из '+waits.length)
+  await pause169(delay)
+ }
+}
+function transient169(reason){return Object.assign(Error(reason),{transient169:true})}
+function validReply169(op,value){
+ if(!value||typeof value!=='object')return false
+ switch(op){
+  case 'status160':return !!value.worlds&&Number.isFinite(value.now)
+  case 'salt':return value.salt===null||typeof value.salt==='string'
+  case 'register':return value.created===true
+  case 'unlock':return typeof value.box==='string'
+  case 'restore':return Number.isSafeInteger(value.rev)
+  case 'join':return !!value.self&&Array.isArray(value.peers)
+ }
+ return true
+}
+
 const net105={
  base: 'https://rzhavchina-worlds-144.inspiringhake64.chatgpt.site',
  fields:['build','skin','hair','hairColor','beard','bust','style79','size79','face'],
@@ -24976,15 +25085,25 @@ const net105={
  status160(profile){
    return this.api(profile&&save106.access?{op:'status160',key:save106.access}:undefined)
  },
- async api(d){
+ async api(d,progress){
+   const op=d?.op||'status160'
+   if(['status160','salt','register','unlock','restore','join'].includes(op)){
+     if(location.protocol==='file:')throw Error('file169')
+     const body=d?JSON.stringify(d):undefined
+     return connect169(ms=>this.send169(d,ms,op,body),op,progress)
+   }
+   return this.send169(d,7000)
+ },
+ async send169(d,timeout,op,body){
    if(d?.op==='sync'){
      const request=this.online&&this.ws137&&live137.send(this.addr(),d)
      this.mode137=request?'WS':'HTTP'
      if(request)return request
    }
-   const ctrl=new AbortController,tid=setTimeout(()=>ctrl.abort(),7000)
+   const ctrl=new AbortController,tid=setTimeout(()=>ctrl.abort(),timeout)
    try{
-     let url=this.addr(),body=d?JSON.stringify(d):undefined
+     let url=this.addr()
+     if(!op&&d)body=JSON.stringify(d)
      if(d?.op==='sync'&&body.length>=4096&&!this.raw107&&typeof CompressionStream==='function'){
        try{
          const stream=new Blob([body]).stream().pipeThrough(new CompressionStream('gzip'))
@@ -24993,6 +25112,23 @@ const net105={
        }catch{this.raw107=true}
      }
      const opts={cache:'no-store',credentials:'omit',redirect:'error',signal:ctrl.signal,...(d?{method:'POST',body}:{})}
+     if(op){
+       let reply,data
+       try{reply=await fetch(url,opts)}
+       catch{throw transient169(ctrl.signal.aborted?'timeout169':'network169')}
+       if(reply.status===429)throw Error('limit169')
+       if(reply.status===408||reply.status>=500)throw transient169('unavailable169')
+       try{data=await reply.json()}catch(e){
+         if(ctrl.signal.aborted)throw transient169('timeout169')
+         if(reply.status===403||reply.status===401)throw Error('blocked169')
+         if(e instanceof SyntaxError)throw transient169('response169')
+         throw transient169('network169')
+       }
+       if(data?.error&&typeof data.error==='string')throw Error(data.error)
+       if(!reply.ok)throw Error(reply.status===403?'blocked169':'response169')
+       if(!validReply169(op,data))throw transient169('response169')
+       return data
+     }
      let r=await fetch(url,opts)
      if(url.includes('?zip=')&&r.status===400&&(await r.clone().json()).error==='json'){
        this.raw107=true;r=await fetch(this.addr(),{...opts,body:JSON.stringify(d)})
@@ -25002,7 +25138,7 @@ const net105={
      return a
    }finally{clearTimeout(tid)}
  },
- message(k){if(k==='locked150')return 'Вход откроется 30 декабря в 15:55 МСК.'
+ message(k){if(Object.hasOwn(messages169,k))return messages169[k];if(k==='locked150')return 'Вход откроется 30 декабря в 15:55 МСК.'
  if(k==='closed108'||k==='wipe'&&this.islet109)return 'Тест в Сосновой бухте завершён. Обычные миры снова доступны.'
  return ({shore:'Вы за границей острова. Зайдите снова.',stale:'Облачное сохранение изменилось. Войдите повторно.',full:'Все места заняты. Попробуйте чуть позже.',nick:'С этим ником уже играют. Выберите другой профиль.',other:'Этот профиль уже играет. Закройте другую вкладку или подождите 24 секунды.',wipe:'Карта сменилась. Откройте список миров заново.',profile:'Укажите другой ник в профиле.',storage:'Сервер временно недоступен.'})[k]||'Нет связи с сервером. Проверьте интернет.'},
  lobby(a,gate,main,home,askLogin,preferred,openCollection122){
@@ -25148,12 +25284,13 @@ const net105={
    this.lastOK=performance.now()
    this.badge=stats138(a).box
    const wait=u0();wait.textContent='ВХОД В МИР…'
+   const progress=text=>{wait.textContent=text}
    try{
-     const old=this.event150?null:await save106.restore(a)
+     const old=this.event150?null:await save106.restore(a,progress)
      if(old){a.newSession(old);keep108(a.sim)}
      else land108(a.sim)
      if(a.world.concert&&!old&&a.sim.s.player.alive)a.sim.wake()
-     a.stable121.shared=!!this.horses121;const d=await this.join()
+     a.stable121.shared=!!this.horses121;const d=await this.join(progress)
      if(!old&&!d.restoreBody&&d.peers.length)land108(a.sim,d.peers)
      rzStamp(rzSrv)
      ny123.mask=d.ny123||0;this.online=true
@@ -25182,7 +25319,7 @@ const net105={
    }catch(e){this.fail(e.message)}
    finally{wait.remove()}
  },
- join(){return this.api(sleep112.attach({...this.auth,cursor:play106.cursor,op:'join',nick:this.nick,look:this.look,pos:this.pos()}))},
+ join(progress){return this.api(sleep112.attach({...this.auth,cursor:play106.cursor,op:'join',nick:this.nick,look:this.look,pos:this.pos()}),progress)},
  leave(){
    if(!this.auth||this.leaving)return
    this.leaving=true;this.online=false;if(this.app)palaceMusic159(this.app,false);closeBeach157?.();live139.stop();live137.close()
@@ -25545,15 +25682,16 @@ const save106={
    const joined=new Uint8Array(cipher.byteLength+12);joined.set(iv);joined.set(new Uint8Array(cipher),12)
    return this.b64(joined)
  },
- async login(nick,pass,reg){
+ async login(nick,pass,reg,progress){
    const name=key58(nick),local=JSON.parse(localStorage.getItem(name)||'null')
    if(!pass||pass.length>256||nick.normalize('NFKC').length>24||/[<>\p{C}]/u.test(nick))throw Error('Проверьте ник и пароль.')
-   const {salt}=await net105.api({op:'salt',nick})
-   if(reg&&(salt||local?.look))throw Error('Такой ник уже занят. Попробуйте войти.')
    if(reg&&pass.length<8)throw Error('Пароль должен быть не короче 8 символов.')
+   const {salt}=await net105.api({op:'salt',nick},progress)
+   progress?.('Проверка профиля…')
+   if(reg&&(salt||local?.look))throw Error('Такой ник уже занят. Попробуйте войти.')
    if(salt){
      await this.derive(pass,salt)
-     const r=await net105.api({op:'unlock',nick,proof:this.proof})
+     const r=await net105.api({op:'unlock',nick,proof:this.proof},progress)
      const x=await this.seal('profile',r.box,true)
      if(!x?.look||key58(x.nick)!==name)throw Error('Ошибка загрузки профиля.')
      this.access=x.key
@@ -25565,12 +25703,12 @@ const save106={
    await this.derive(pass,net105.token())
    const a=reg?{nick,salt:net105.token().slice(0,32),look:null,first:!localStorage.getItem('rz58.first')}:local
    this.access=localStorage.getItem('rz105.key.'+a.salt)||net105.token()
-   if(a.look)await this.register(a)
+   if(a.look)await this.register(a,progress)
    return a
  },
- async register(a){
+ async register(a,progress){
    const box=await this.seal('profile',{nick:a.nick,look:a.look,salt:a.salt,key:this.access})
-   await net105.api({op:'register',nick:a.nick,key:this.access,proof:this.proof,salt:this.salt,box})
+   await net105.api({op:'register',nick:a.nick,key:this.access,proof:this.proof,salt:this.salt,box},progress)
  },
  async storage114(action,value){
    const db=await new Promise((resolve,reject)=>{
@@ -25626,8 +25764,8 @@ const save106={
    try{localStorage.setItem(this.ticket+'.out','1')}catch{}
    try{await this.storage114('delete')}catch{}
  },
- async restore(a){
-   const auth=net105.auth,cloud=await net105.api({...auth,op:'restore'})
+ async restore(a,progress){
+   const auth=net105.auth,cloud=await net105.api({...auth,op:'restore'},progress)
    this.rev=cloud.rev;this.label=(net105.islet109?testDay108.storage(auth.room):auth.room)+'/'+auth.seed+(net105.new141?'/'+auth.since141:'')+(net105.preview160?'/preview160':'')
    this.mark='rz106.rev.'+KQ
    const rev=JSON.parse(localStorage.getItem(this.mark)||'null')
@@ -25698,6 +25836,7 @@ const save106={
    setTimeout(()=>this.write(a),1800)
  },
  error(e){
+   if(Object.hasOwn(messages169,e.message))return messages169[e.message]
    return ({taken:'Такой ник уже занят.',login:'Неверный ник или пароль.',profile:'Проверьте ник и пароль.',storage:'Облако недоступно.'})[e.message]||(/[а-я]/i.test(e.message)?e.message:'Ошибка соединения. Попробуйте ещё раз.')
  }
 }
@@ -25811,7 +25950,7 @@ const play106={
    this.enemyAt=t+.16
    this.attacks??=new WeakMap
    for(const group of ['npcs','survivors','animals'])for(const b of Object.values(s[group])){
-    if(!b.pos||b.hp<=0||b.away||b.pet86||b.tamed76||this.attacks.get(b)>t)continue
+    if(!b.pos||b.hp<=0||b.away||b.pet76||b.pet86||b.tamed76||this.attacks.get(b)>t)continue
     const animal=group==='animals',data=animal?lT[b.kind]:null
     if(animal&&(!data?.aggressive||b.state==='roar'))continue
     const weapon=group==='npcs'?'ak':animal?null:s.containers[b.belt]?.slots[b.active]?.id
@@ -25989,7 +26128,7 @@ const play106={
    }finally{this.relay=false}
  },
  packAI(){
-   const stamp128=Date.now()+(this.offset||0)
+   const stamp128=Date.now()+(this.offset||0),round170=x=>Math.round(x*1000)/1000
    const s=this.a.sim.s,out=[],t=s.time.t
    const horses=this.a.stable121?.list
    if(horses?.length)out.push(['pasture162',...horses.map(h=>[h.id,...this.point(h),Math.round(h.yaw*1000)/1000,+h.saddle])])
@@ -25998,8 +26137,8 @@ const play106={
    if(Number.isSafeInteger(s.yetiDawn126))out.push(['dawn126',s.yetiDawn126])
    for(const key of ['npcs','survivors','animals'])for(const id in s[key]){
      const x=s[key][id]
-     if(x.pet86||x.tamed76||!x.pos)continue
-     const u=[key,x.id,...this.point(x.pos),x.yaw||0,x.hp,x.maxHp,x.speed||0,x.mode||x.state,x.kind||'',x.pitch||0,x.crouch?1:0,x.away?1:0,x.action||'',x.deadAt==null?null:t-x.deadAt,x.respawnAt==null?null:x.respawnAt-t]
+     if(x.pet76||x.pet86||x.tamed76||!x.pos)continue
+     const u=[key,x.id,...this.point(x.pos),round170(x.yaw||0),x.hp,x.maxHp,round170(x.speed||0),x.mode||x.state,x.kind||'',round170(x.pitch||0),x.crouch?1:0,x.away?1:0,x.action||'',x.deadAt==null?null:round170(t-x.deadAt),x.respawnAt==null?null:round170(x.respawnAt-t)]
      if(key==='survivors')u.push(x.nick,x.look,x.tier,x.active,U1(s,x.wear),s.containers[x.belt]?.slots.map(i=>i?.id||null)||[],x.home)
      if(key==='npcs')u.push(x.route?.slice(0,10).map(y=>this.point(y))||[],x.waypoint||0,x.wave?1:0,x.oil28?1:0)
      if(key==='animals'){
@@ -26039,7 +26178,7 @@ const play106={
        ![x,y,z,yaw,hp,maxHp,speed,pitch].every(finite)||typeof state!=='string'||typeof action!=='string'||typeof kind!=='string')continue
      const name=key+id,dict=s[key],pos={x,y,z},old=dict[id]
      if(key==='animals'&&!Object.hasOwn(lT,kind))continue
-     if(old?.pet86||old?.tamed76)continue
+     if(old?.pet76||old?.pet86||old?.tamed76){this.aiGoals.delete(name);continue}
      const o=(key==='animals'&&old?.kind!==kind?null:old)||{id,kind,pos,home:{...pos},spawnedAt:t,bleeding:0,burst:0,lastShot:t,lastBite:t,container:null,actionAt:t}
      if(key==='survivors'){
        const [nick,look,tier,active,wear,belt,home]=row.slice(17)
@@ -26098,26 +26237,47 @@ const play106={
      }
      const far=o!==old||Math.hypot(o.pos.x-x,o.pos.y-y,o.pos.z-z)>12
      if(far||this.host){Object.assign(o.pos,pos);o.yaw=yaw}
-     this.aiGoals.set(name,{o,pos,yaw,at:now})
+     const prev=this.aiGoals.get(name)
+     const stamp=this.stamp||now,ms=stamp-(prev?.stamp||0)
+     const moving=!far&&prev?.o===o&&ms>=35&&ms<=850&&hp>0&&!away&&state!=='dead'
+     let vx=0,vz=0
+     if(moving){
+       vx=(x-prev.pos.x)*1000/ms;vz=(z-prev.pos.z)*1000/ms
+       if(Math.hypot(vx,vz)>14||speed<.03)vx=vz=0
+     }
+     // Keep the network target independent from the simulated position.
+     if(o.pos===pos)o.pos={...pos}
+     this.aiGoals.set(name,{o,pos,yaw,at:now,stamp,vx,vz,lead:Math.min(125,ms*.49)})
      s.nextId=Math.max(s.nextId,id+1);dict[id]=o;live.add(name)
    }
    for(const key of ['animals','npcs','survivors'])for(const id in s[key]){
      const obj=s[key][id]
-     if(!obj.pet86&&!obj.tamed76&&!live.has(key+id)){delete s[key][id];this.aiGoals.delete(key+id)}
+     if(!obj.pet76&&!obj.pet86&&!obj.tamed76&&!live.has(key+id)){delete s[key][id];this.aiGoals.delete(key+id)}
    }
  },
  aiStep(dt){
    if(this.host)return
-   const k=1-Math.exp(-15*dt)
-   for(const {o,pos,yaw} of this.aiGoals.values()){
-     for(const d of ['x','y','z'])o.pos[d]+=(pos[d]-o.pos[d])*k
-     o.yaw=W1(o.yaw||0,yaw,15,dt)
+   const now=performance.now(),k=1-Math.exp(-12*dt)
+   for(const g of this.aiGoals.values()){
+     const {o,pos,yaw}=g
+     if(o.pet76)continue
+     const age=Math.max(0,now-g.at)
+     const lead=age<520&&o.hp>0?Math.min(age,g.lead)*Math.min(1,(520-age)/250)*.001:0
+     o.pos.x+=(pos.x+g.vx*lead-o.pos.x)*k
+     o.pos.y+=(pos.y-o.pos.y)*k
+     o.pos.z+=(pos.z+g.vz*lead-o.pos.z)*k
+     o.yaw=W1(o.yaw||0,yaw,14,dt)
+   }
+   const sim=this.a?.sim
+   if(sim?.animals){
+     const w=pet86(sim.s)
+     if(w)companion76(sim.animals,w,dp(w.pos,sim.s.player.pos),dt,false)
    }
  },
  receive(r){
    const first=!this.id
    const promoted=!this.host&&r.host
-   if(promoted)this.lastAI=0
+   if(promoted){this.lastAI=0;this.aiGoals.clear()}
    this.id=r.self;this.host=!!r.host;this.offset=r.now-Date.now()
    if(r.stamp)this.stamp=r.stamp
    if(r.ai){
@@ -26169,7 +26329,8 @@ const play106={
  send(req){
    if(net105.shared114)world114.send(req)
    req.ver=109;req.cursor=this.cursor;req.stamp=this.stamp
-   const aiPeriod=net105.peers.size?Math.max(230,Math.min(850,(net105.rtt||0)*1.6)):2500
+   // The request itself already takes one RTT. Avoid skipping every second response.
+   const aiPeriod=net105.peers.size?Math.max(155,Math.min(290,(net105.rtt||0)*.86)):2500
    if(this.host&&!this.flushing&&(!this.lastAI||performance.now()-this.lastAI>=aiPeriod)){
       req.ai=this.packAI();this.lastAI=performance.now()
    }
@@ -27315,7 +27476,7 @@ async function enter58(){
    button(nav,'Играть',servers,'play113','play')
    const foot=G('footer','foot113',main)
    const status=button(foot,'',()=>check(),'network113','bars'),label=G('span','',status,'Проверяем связь…')
-   G('i','rule113',foot);G('span','build113',foot,'Сборка 168')
+   G('i','rule113',foot);G('span','build113',foot,'Сборка 170')
    let fetching=false
    async function check(){
      if(fetching||!status.isConnected)return
@@ -27409,6 +27570,13 @@ async function enter58(){
   const p=panel(reg?'Регистрация':'Вход',()=>{if(!busy)(after113===servers?servers:home)()})
   if(after113===custom163)G('p','',p,'Войдите в профиль или создайте персонажа.')
   if(after113===servers&&preferred113!==undefined)G('p','',p,preferred113?preferred113.name+' · Войдите для подключения':'Войдите в профиль, чтобы выбрать сервер.')
+  if(location.protocol==='file:'){
+   G('p','',p,messages169.file169)
+   const link=G('a','hot58',p,'Открыть онлайн-версию')
+   link.href=net105.base+'/island.html'
+   link.style.cssText='display:block;padding:14px;text-align:center;color:white'
+   return
+  }
   const form=G('form','',p)
   function field(c,t,auto){
    let box=G('label','',form,c),i=G('input','',box);
@@ -27426,10 +27594,12 @@ async function enter58(){
     let n=nick.value.trim(),key=key58(n);
     if(!n)throw Error('Введите ник.');
     if(reg&&pass.value!==again.value)throw Error('Пароли не совпадают.')
-    const a=await save106.login(n,pass.value,reg)
+    const a=await save106.login(n,pass.value,reg,text=>{error.textContent=text})
     pass.value='';if(again)again.value='';
     if(a.look){busy=false;return await start(a)}
-    error.textContent='Загрузка персонажа…';await X1();if(after113===custom163)after113=null;edit(a)
+    error.textContent='Загрузка персонажа…'
+    try{await X1();if(after113===custom163)after113=null;edit(a)}
+    catch{throw Error('Не удалось загрузить редактор персонажа. Проверьте поддержку 3D в браузере.')}
    }catch(e){error.textContent=fail(e)}finally{busy=back.disabled=ok.disabled=false}
   }
  }
@@ -27525,7 +27695,7 @@ async function enter58(){
     if(restyle){
       const box=await save106.seal('profile',{nick:a.nick,look:saved.look,salt:a.salt,key:save106.access})
       await net105.api({op:'style',nick:a.nick,key:save106.access,box})
-    }else await save106.register(saved)
+    }else await save106.register(saved,text=>{err.textContent=text})
     if(saved.first)localStorage.setItem('rz58.first',a.salt)
     done107(saved)
    }catch(e){sending106=false;err.textContent=fail(e)}
@@ -29777,7 +29947,7 @@ document.getElementById('boot144')?.remove()
 .toolbar59 .save59,.rz-set-panel .set59{background:#ad462c}
 .rz-set-panel .set59{margin-bottom:12px}
 </style><style>body.cart92 .rz-joy,body.cart92 .rz-tz-left,body.cart92 .rz-tactions .rz-tbtn:not(.b-use),body.pilot78 .rz-tactions .rz-tbtn:not(.b-use){display:none!important}</style><style>
-#game,#ui,.a58,.loading85{width:100%;height:100%;height:100dvh;bottom:auto;box-sizing:border-box}
+#game,.a58,.loading85{width:100%;height:100%;height:100dvh;bottom:auto;box-sizing:border-box}
 .loading85{text-align:center;padding:18px;font-size:clamp(14px,3vmin,28px)!important;touch-action:none}
 .rz-tbtn,.rz-tz,.rz-joy{touch-action:none;-webkit-touch-callout:none}
 @media(orientation:landscape){.rz-portrait{display:none!important}}
@@ -29786,6 +29956,9 @@ document.getElementById('boot144')?.remove()
 .pack86 button{border:1px solid #ffffff32;color:white;touch-action:manipulation;font:700 17px 'Roboto Condensed',sans-serif;background:#293633;min-height:48px;width:100%}
 .pack86 .paw86{width:60px;height:60px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#1e1e1bbd;padding:0}
 .pack86 .hurt86{background:#983d2b}
+.pack86 .rescue170{min-height:68px;padding:8px;background:#973e2a;font-size:20px}
+.pack86 .rescue170:disabled{background:#47473f;color:#ffecbf}
+.rz-root.touch .rz-tmenu .press{pointer-events:auto}
 .petPanel86{position:absolute;left:0;top:65px;width:235px;padding:6px;background:#131b1aee;box-shadow:0 4px 15px #0005}
 .petPanel86>button{background:#47635c}.petPanel86 button:active{background:#69863d}
 </style><style>.cuts90{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 0 8px}.a58 .panel58 .cuts90 button{display:grid;place-items:center;padding:3px 0;min-height:36px;color:#f1d9c0}.cuts90 button.hot58{outline:1px solid #ffc48b;outline-offset:-1px}</style><style>.a58 .isles105{position:relative;min-height:100%;display:grid;align-items:center;justify-items:start;padding:max(18px,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(6vw,env(safe-area-inset-left));background:linear-gradient(90deg,#101716d9,#1017163d 78%,transparent)}
@@ -30493,7 +30666,7 @@ body.heli166 :is(.rz-hotbar,.rz-hint,.rz-hint-sub),body.airborne166 .rz-tactions
 }
 
 @supports(-webkit-touch-callout:none){
- #ui{inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+ #ui{width:auto;height:auto;overflow:hidden;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 }
 .rz-root.touch>.rz-tbtn.b-close{z-index:19;pointer-events:auto;touch-action:none;top:8px;right:8px;width:max(66px,var(--tap167));height:max(66px,var(--tap167));background:#942f27f5;border:1px solid #ffdfbb55;box-shadow:0 3px 10px #0005;border-radius:8px}
 .rz-root.touch>.b-close:active{background:#c55039}
