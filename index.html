@@ -25031,7 +25031,7 @@ const messages169={
  unavailable169:'Сервер игры временно недоступен. Попробуйте чуть позже.',
  network169:'Не удалось связаться с сервером игры после нескольких попыток.',
  limit169:'Слишком много запросов. Подождите немного.',
- file169:'Вход доступен в онлайн-версии игры. Откройте её по ссылке.'
+ file169:'Запустите игру через GitHub Pages. В локальном файле вход недоступен.'
 }
 function pause169(ms){
  return new Promise(resolve=>{
@@ -25041,7 +25041,7 @@ function pause169(ms){
  })
 }
 async function connect169(send,op,progress){
- const waits=op==='status160'?[8000,14000]:[12000,18000,18000]
+ const waits=op==='status160'?[4300,6500,9000]:[12000,18000,18000]
  const until=performance.now()+33000
  for(let i=0;i<waits.length;i++){
   const ms=Math.min(waits[i],until-performance.now())
@@ -25093,7 +25093,15 @@ const net105={
      let n=0
      const initial=this.format171||0
      return connect169(async ms=>{
-       const mode=d?(initial+n++)%3:0
+       const attempt=n++
+       if(!d&&op==='status160'){
+         const usePost=attempt===1?!this.statusPost172:!!this.statusPost172
+         const payload=usePost?{op:'status160'}:undefined
+         const r=await this.send169(payload,ms,op,JSON.stringify(payload),usePost?initial:0)
+         this.statusPost172=usePost
+         return r
+       }
+       const mode=d?(initial+attempt)%3:0
        try{return await this.send169(d,ms,op,body,mode)}
        catch(e){if(e.transient169&&d)e.stage171=op;throw e}
      },op,progress)
@@ -27487,20 +27495,35 @@ async function enter58(){
    button(nav,'Играть',servers,'play113','play')
    const foot=G('footer','foot113',main)
    const status=button(foot,'',()=>check(),'network113','bars'),label=G('span','',status,'Проверяем связь…')
-   G('i','rule113',foot);G('span','build113',foot,'Сборка 171')
+   G('i','rule113',foot);G('span','build113',foot,'Сборка 172')
    let fetching=false
+   const resume172=()=>{if(document.visibilityState==='visible'&&status.isConnected)check()}
+   const observer172=new MutationObserver(()=>{
+     if(status.isConnected)return
+     observer172.disconnect()
+     window.removeEventListener('online',resume172)
+     window.removeEventListener('pageshow',resume172)
+     document.removeEventListener('visibilitychange',resume172)
+   })
+   observer172.observe(main,{childList:true,subtree:true})
+   window.addEventListener('online',resume172)
+   window.addEventListener('pageshow',resume172)
+   document.addEventListener('visibilitychange',resume172)
    async function check(){
      if(fetching||!status.isConnected)return
      clearTimeout(refresh113);fetching=true
+     if(status.dataset.state!=='ok')label.textContent='Проверяем связь…'
      try{
        const r=await net105.status160(account)
-       status.dataset.state='ok'
+       status.dataset.state='ok';status.title=''
        label.textContent=r.preview160?'METIK · Ранний доступ открыт':r.locked150?'Вход с 30.12 · 15:55 МСК':'В сети '+r.total+' / '+r.cap+'  ·  '+Object.keys(r.worlds).length+' миров'
-     }catch{
-       status.dataset.state='off';label.textContent='Нет связи  ·  Повторить'
+     }catch(e){
+       const why={offline169:'Устройство вне сети',timeout169:'Сервер не ответил вовремя',blocked169:'Сервер отклонил запрос',response169:'Ошибка ответа',limit169:'Слишком много запросов',unavailable169:'Сервер временно недоступен',file169:'Нужен GitHub Pages'}
+       status.dataset.state='off';label.textContent=(why[e.message]||'Сервер недоступен')+' · Повторить'
+       status.title=messages169[e.message]||'Повторить проверку связи'
      }finally{
        fetching=false
-       if(status.isConnected)refresh113=setTimeout(check,12000)
+       if(status.isConnected)refresh113=setTimeout(check,status.dataset.state==='ok'?12000:5000)
      }
    }
    check()
@@ -27583,9 +27606,6 @@ async function enter58(){
   if(after113===servers&&preferred113!==undefined)G('p','',p,preferred113?preferred113.name+' · Войдите для подключения':'Войдите в профиль, чтобы выбрать сервер.')
   if(location.protocol==='file:'){
    G('p','',p,messages169.file169)
-   const link=G('a','hot58',p,'Открыть онлайн-версию')
-   link.href=net105.base+'/island.html'
-   link.style.cssText='display:block;padding:14px;text-align:center;color:white'
    return
   }
   const form=G('form','',p)
@@ -27596,15 +27616,11 @@ async function enter58(){
   G('p','',p,'Вход сохранится в этом браузере. На чужом устройстве выйдите из профиля после игры.')
   let nick=field('Ник','text','username'),pass=field(reg?'Пароль от 8 символов':'Пароль','password',reg?'new-password':'current-password'),again=reg?field('Повторите пароль','password','new-password'):null;
   let error=G('output','',form);error.setAttribute('aria-live','polite');
-  const direct171=G('a','switch113',form,'Войти напрямую на сервер игры')
-  direct171.href=net105.base+'/'
-  direct171.target='_blank';direct171.rel='noopener noreferrer'
-  direct171.style.cssText='display:none;text-align:center;color:#ffc582;text-decoration:underline;padding:9px 0;line-height:1.25;font-size:16px'
   let ok=button(form,reg?'Создать аккаунт':'Войти',null,'hot58');ok.type='submit';
   let back=button(form,reg?'Уже есть аккаунт? Войти':'Создать аккаунт',()=>welcome(reg?1:2),'switch113');
   form.onsubmit=async ev=>{
    ev.preventDefault();if(busy)return;
-   direct171.style.display='none';busy=back.disabled=ok.disabled=true;error.textContent='Проверка…';
+   busy=back.disabled=ok.disabled=true;error.textContent='Проверка…';
    try{
     let n=nick.value.trim(),key=key58(n);
     if(!n)throw Error('Введите ник.');
@@ -27618,7 +27634,7 @@ async function enter58(){
    }catch(e){
      error.textContent=fail(e)
      if(['timeout169','network169','response169','blocked169','unavailable169'].includes(e.message)){
-       direct171.style.display='block'
+
        const stage={salt:'Профиль',unlock:'Вход',register:'Регистрация',restore:'Загрузка'}[e.stage171]
        if(stage)error.textContent=stage+' · '+error.textContent
      }
