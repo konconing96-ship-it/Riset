@@ -25090,11 +25090,17 @@ const net105={
    if(['status160','salt','register','unlock','restore','join'].includes(op)){
      if(location.protocol==='file:')throw Error('file169')
      const body=d?JSON.stringify(d):undefined
-     return connect169(ms=>this.send169(d,ms,op,body),op,progress)
+     let n=0
+     const initial=this.format171||0
+     return connect169(async ms=>{
+       const mode=d?(initial+n++)%3:0
+       try{return await this.send169(d,ms,op,body,mode)}
+       catch(e){if(e.transient169&&d)e.stage171=op;throw e}
+     },op,progress)
    }
    return this.send169(d,7000)
  },
- async send169(d,timeout,op,body){
+ async send169(d,timeout,op,body,mode=this.format171||0){
    if(d?.op==='sync'){
      const request=this.online&&this.ws137&&live137.send(this.addr(),d)
      this.mode137=request?'WS':'HTTP'
@@ -25112,6 +25118,10 @@ const net105={
        }catch{this.raw107=true}
      }
      const opts={cache:'no-store',credentials:'omit',redirect:'error',signal:ctrl.signal,...(d?{method:'POST',body}:{})}
+     if(d&&typeof opts.body==='string'){
+       if(mode===1)opts.body=new TextEncoder().encode(opts.body)
+       if(mode===2)opts.headers={'Content-Type':'application/json'}
+     }
      if(op){
        let reply,data
        try{reply=await fetch(url,opts)}
@@ -25127,6 +25137,7 @@ const net105={
        if(data?.error&&typeof data.error==='string')throw Error(data.error)
        if(!reply.ok)throw Error(reply.status===403?'blocked169':'response169')
        if(!validReply169(op,data))throw transient169('response169')
+       if(d)this.format171=mode
        return data
      }
      let r=await fetch(url,opts)
@@ -27476,7 +27487,7 @@ async function enter58(){
    button(nav,'Играть',servers,'play113','play')
    const foot=G('footer','foot113',main)
    const status=button(foot,'',()=>check(),'network113','bars'),label=G('span','',status,'Проверяем связь…')
-   G('i','rule113',foot);G('span','build113',foot,'Сборка 170')
+   G('i','rule113',foot);G('span','build113',foot,'Сборка 171')
    let fetching=false
    async function check(){
      if(fetching||!status.isConnected)return
@@ -27585,11 +27596,15 @@ async function enter58(){
   G('p','',p,'Вход сохранится в этом браузере. На чужом устройстве выйдите из профиля после игры.')
   let nick=field('Ник','text','username'),pass=field(reg?'Пароль от 8 символов':'Пароль','password',reg?'new-password':'current-password'),again=reg?field('Повторите пароль','password','new-password'):null;
   let error=G('output','',form);error.setAttribute('aria-live','polite');
+  const direct171=G('a','switch113',form,'Войти напрямую на сервер игры')
+  direct171.href=net105.base+'/'
+  direct171.target='_blank';direct171.rel='noopener noreferrer'
+  direct171.style.cssText='display:none;text-align:center;color:#ffc582;text-decoration:underline;padding:9px 0;line-height:1.25;font-size:16px'
   let ok=button(form,reg?'Создать аккаунт':'Войти',null,'hot58');ok.type='submit';
   let back=button(form,reg?'Уже есть аккаунт? Войти':'Создать аккаунт',()=>welcome(reg?1:2),'switch113');
   form.onsubmit=async ev=>{
    ev.preventDefault();if(busy)return;
-   busy=back.disabled=ok.disabled=true;error.textContent='Проверка…';
+   direct171.style.display='none';busy=back.disabled=ok.disabled=true;error.textContent='Проверка…';
    try{
     let n=nick.value.trim(),key=key58(n);
     if(!n)throw Error('Введите ник.');
@@ -27600,7 +27615,14 @@ async function enter58(){
     error.textContent='Загрузка персонажа…'
     try{await X1();if(after113===custom163)after113=null;edit(a)}
     catch{throw Error('Не удалось загрузить редактор персонажа. Проверьте поддержку 3D в браузере.')}
-   }catch(e){error.textContent=fail(e)}finally{busy=back.disabled=ok.disabled=false}
+   }catch(e){
+     error.textContent=fail(e)
+     if(['timeout169','network169','response169','blocked169','unavailable169'].includes(e.message)){
+       direct171.style.display='block'
+       const stage={salt:'Профиль',unlock:'Вход',register:'Регистрация',restore:'Загрузка'}[e.stage171]
+       if(stage)error.textContent=stage+' · '+error.textContent
+     }
+   }finally{busy=back.disabled=ok.disabled=false}
   }
  }
  async function start(a){
